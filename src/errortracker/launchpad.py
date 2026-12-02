@@ -80,13 +80,30 @@ def _get_series(codename):
         return None
 
 
-def _get_i386_distro_arch_series(codename):
-    """Return the i386 DistroArchSeries for a codename, or None."""
+def _get_amd64_distro_arch_series(codename):
+    """Return the amd64 DistroArchSeries for a codename, or None.
+
+    Callers ask "is this exact version published, and in which pocket".
+    Launchpad's DistroArchSeries filter is per-architecture, so an
+    i386 filter answers "not published" for every binary that has no
+    i386 build. Since Ubuntu no longer builds most packages for i386
+    (i386 was dropped from the supported port set in 18.04+ and
+    universe builds are largely gone since 24.04), such binaries are
+    the common case now: e.g. blueman 2.4.4-1build1 is published in
+    resolute (2 amd64 publications, pocket Release) but has 0 i386
+    publications, so the filtered query returned "" / None and callers
+    recorded the version as not found. The amd64 DistroArchSeries is
+    the reference architecture Ubuntu actually publishes; use it
+    instead. (amd64-only packages have identical publications on both
+    arches, and binary versions are expected to match across arches -
+    see get_versions_for_binary's "all versions should be the same"
+    assumption.)
+    """
     series = _get_series(codename)
     if series is None:
         return None
     try:
-        return series.getDistroArchSeries(archtag="i386")
+        return series.getDistroArchSeries(archtag="amd64")
     except (KeyError, HTTPError):
         return None
 
@@ -184,8 +201,9 @@ def get_versions_for_binary(binary_package, ubuntu_version):
             binary_package = binaries[0].binary_package_name
         except IndexError:
             return ""
-    # i386 and amd64 versions should be the same, hopefully.
-    das = _get_i386_distro_arch_series(codename)
+    # amd64 is the reference architecture: publications of a given
+    # version and their pockets are identical across arches.
+    das = _get_amd64_distro_arch_series(codename)
     if das is None:
         return []
     binaries = _primary_archive().getPublishedBinaries(
@@ -257,7 +275,7 @@ def _get_most_recent_binary_version(package, release):
         # TODO cache this by pushing it into the above function and instead
         # passing the distro_arch_series url.
         codename = get_codename_for_version(release.split()[1])
-        das = _get_i386_distro_arch_series(codename)
+        das = _get_amd64_distro_arch_series(codename)
         if das is not None:
             kwargs["distro_arch_series"] = das
     try:
@@ -304,7 +322,7 @@ def _get_pocket_for_binary_version(package, version, release):
     # TODO cache this by pushing it into the above function and instead
     # passing the distro_arch_series url.
     codename = get_codename_for_version(release.split()[-1])
-    das = _get_i386_distro_arch_series(codename)
+    das = _get_amd64_distro_arch_series(codename)
     if das is not None:
         kwargs["distro_arch_series"] = das
     try:
