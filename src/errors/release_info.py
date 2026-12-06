@@ -6,6 +6,7 @@ standard support ends.
 """
 
 import datetime
+import re
 
 import distro_info
 
@@ -14,13 +15,12 @@ import distro_info
 STANDARDS_SUFFIX = " (excluding recoverable problems)"
 
 # If you add or change colors here, also update the colors in
-# errors/static/js/most_common_problems.js and
-# errors/static/js/retracers.js .
-
-# mpt says they should follow a ROYGBV pattern.
-# XXX: release colors could repeat (except for LTSes) as they will not appear
-# on the same graph e.g. 14.10 and 17.10 will not both be supported at the
-# same time.
+# errors/static/js/most_common_problems.js.
+#
+# Releases that are supported at the same time must have distinct colours
+# with at least 3:1 contrast on white (tests/test_release_info.py). Colours
+# of releases that are never supported together may repeat. The entries
+# before 22.04 keep the old ROYGBV cycle; they only appear on the bucket page.
 release_color_mapping = {
     "Ubuntu 12.04": "#29b458",  # green
     "Ubuntu 12.10": "#05b8ea",  # blue
@@ -89,8 +89,44 @@ precise_standards_color_mapping = {
 }
 
 
+# Colours for a release that distro-info-data already lists but that has no
+# entry in release_color_mapping yet (for example a new development release
+# after a distro-info-data SRU). They are disjoint from the colours of the
+# currently supported releases, at least 3:1 on white, and indexed by the
+# release's position in the six-monthly cadence, so up to four consecutive
+# unmapped releases still get distinct colours instead of all being black.
+FALLBACK_COLORS = ("#332288", "#882255", "#117733", "#996600")
+
+_VERSION_RE = re.compile(r"^Ubuntu (\d{2})\.(\d{2})$")
+
+
+def release_color(release):
+    """Return the graph colour for ``release`` ("Ubuntu YY.MM")."""
+    color = release_color_mapping.get(release)
+    if color:
+        return color
+    match = _VERSION_RE.match(release)
+    if not match:
+        return "#000000"
+    year, month = (int(part) for part in match.groups())
+    return FALLBACK_COLORS[(year * 2 + (month > 6)) % len(FALLBACK_COLORS)]
+
+
+def standards_key(release):
+    """Return the API key of the counting-normalised series of ``release``."""
+    return release + STANDARDS_SUFFIX
+
+
+def _api_name(version):
+    return "Ubuntu %s" % version.replace(" LTS", "")
+
+
+def _version_tuple(release):
+    return tuple(int(part) for part in release.split(" ")[1].split("."))
+
+
 def supported_releases(today=None, info=None):
-    """Return the supported releases as the API spells them, oldest first.
+    """Return the releases with standard support, oldest first.
 
     ``info`` is injectable for tests; by default the installed
     distro-info-data is used.
@@ -99,23 +135,35 @@ def supported_releases(today=None, info=None):
         today = datetime.date.today()
     if info is None:
         info = distro_info.UbuntuDistroInfo()
-    return [
-        "Ubuntu %s" % version.replace(" LTS", "")
-        for version in info.supported(today, result="release")
-    ]
+    return [_api_name(version) for version in info.supported(today, result="release")]
+
+
+def dropdown_releases(today=None, info=None):
+    """Return the releases offered by the front-page release filter.
+
+    This is every release that still receives error reports, standard or
+    ESM support, newest first: the same set the most-common-problems table
+    aggregates for "all" (cassie.get_bucket_counts), so each release in that
+    table can also be selected on its own.
+    """
+    if today is None:
+        today = datetime.date.today()
+    if info is None:
+        info = distro_info.UbuntuDistroInfo()
+    versions = set(info.supported(today, result="release"))
+    versions.update(info.supported_esm(today, result="release"))
+    return sorted((_api_name(v) for v in versions), key=_version_tuple, reverse=True)
 
 
 def average_crashes_keys(today=None, info=None):
     """Return the expected average-crashes series keys, in API order."""
     keys = []
     for release in supported_releases(today=today, info=info):
-        keys.append(release + STANDARDS_SUFFIX)
+        keys.append(standards_key(release))
         keys.append(release)
     return keys
 
 
 def average_crashes_ok(objects, today=None, info=None):
     """Return True if the API series objects match the expected keys."""
-    return average_crashes_keys(today=today, info=info) == [
-        obj["key"] for obj in objects
-    ]
+    return average_crashes_keys(today=today, info=info) == [obj["key"] for obj in objects]

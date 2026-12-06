@@ -170,7 +170,7 @@ function(Y) {
     var chartFormatter = function(o) {
         // TODO move this into the CSS by using release classes
         // Meanwhile, if you add or change colors here, also update the colors
-        // in api/resources.py and static/js/retracers.js.
+        // in release_info.py.
         var color = '#aea7a0';
         if (selected_release == 'Ubuntu 12.04') {
             color = '#29b458';

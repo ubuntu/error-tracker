@@ -116,10 +116,12 @@ d3.selection.prototype.moveToFront = function() {
 	}); 
 };
 
-var release_legend_rendered = false;
+/* The counting-normalised series: release_info.STANDARDS_SUFFIX, or the
+ * "(by 12.04 standards)" label an API server not yet upgraded still sends. */
+var STANDARDS_SERIES_RE = / \((excluding recoverable problems|by [0-9.]+ standards)\)$/;
 
 function is_standards_series(key) {
-    return key.indexOf(' (excluding recoverable problems)') !== -1;
+    return STANDARDS_SERIES_RE.test(key);
 }
 
 function is_lts_release(key) {
@@ -181,13 +183,10 @@ function mean_time_between_failures_request(url, external_legend, constrain) {
             /* Legend */
             if (external_legend) {
                 chart.showLegend(false);
-                if (!release_legend_rendered) {
-                    /* Only draw the legend once, so it always lists every
-                     * release regardless of which lines the "show error
-                     * reports from" box is showing. */
-                    render_release_legend(series);
-                    release_legend_rendered = true;
-                }
+                /* Redraw the legend for every response so it lists exactly
+                 * the releases plotted: the "show error reports from" box
+                 * can select an ESM release that the default set omits. */
+                render_release_legend(series);
             } else {
                 chart.showLegend(true);
             }

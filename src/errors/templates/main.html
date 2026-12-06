@@ -11,7 +11,9 @@
 
 <!-- mean time between failures graph -->
 <script src="{% static '/js/nvd3/nv.d3.min.js' %}"></script>
-<script src="{% static '/js/mean_time_between_failures.js' %}"></script>
+{% comment %}The query string makes browsers drop a cached copy that still
+calls errors_legend() from the removed legend.js.{% endcomment %}
+<script src="{% static '/js/mean_time_between_failures.js' %}?v=2"></script>
 
 <!-- most common problems table -->
 <script type="text/javascript" src="{% static '/js/utils.js' %}"></script>
@@ -90,11 +92,9 @@
                             <span id="release_interval" style="display: inline">
                                 <select>
                                     <option>all</option>
-                                    <option>Ubuntu 27.04</option>
-                                    <option>Ubuntu 26.10</option>
-                                    <option>Ubuntu 26.04</option>
-                                    <option>Ubuntu 24.04</option>
-                                    <option>Ubuntu 22.04</option>
+                                    {% for release in releases %}
+                                    <option>{{ release }}</option>
+                                    {% endfor %}
                                 </select>
                             </span>
                             <span id="channel" style="display: none">

@@ -20,9 +20,10 @@ from tastypie.serializers import Serializer
 
 from errors import cassie
 from errors.release_info import (
-    STANDARDS_SUFFIX,
     precise_standards_color_mapping,
+    release_color,
     release_color_mapping,
+    standards_key,
     supported_releases,
 )
 from errortracker import config, launchpad
@@ -648,16 +649,10 @@ class AverageCrashesResource(ErrorsResource):
             # drops interims about nine months after release, so the legend
             # does not accumulate EoL releases (LP: #1073560). Add colours
             # to release_info.release_color_mapping when a new release
-            # opens; a missing colour falls back to black.
-            releases = [
-                (r, release_color_mapping.get(r, "#000000"))
-                for r in supported_releases()
-            ]
+            # opens; until then release_color() picks a fallback colour.
+            releases = [(r, release_color(r)) for r in supported_releases()]
         else:
-            if release in release_color_mapping:
-                releases = [(release, release_color_mapping[release])]
-            else:
-                releases = [(release, "#000000")]
+            releases = [(release, release_color(release))]
 
         output = []
         for r, color in releases:
@@ -682,7 +677,7 @@ class AverageCrashesResource(ErrorsResource):
                 output.append(
                     ResultObject(
                         {
-                            "key": r + STANDARDS_SUFFIX,
+                            "key": standards_key(r),
                             "values": res,
                             "color": standards_color,
                         }

@@ -13,8 +13,8 @@ function mangle_data(response, result_types) {
                     'Ubuntu 26.10'
                    ];
 
-    // If you add or change colors here, also update the colors
-    // in api/resources.py and static/js/most_common_problems.js.
+    // These colours are assigned by position, not by release, and are
+    // independent of the release palette in release_info.py.
 
     // three colors (amd64, i386, armhf) for each release
     var colors = ['#29b458', '#96daab',
