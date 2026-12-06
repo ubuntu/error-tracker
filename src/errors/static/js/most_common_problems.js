@@ -213,7 +213,7 @@ function(Y) {
         } else if (selected_release == 'Ubuntu 21.10') {
             color = '#05ead3';
         } else if (selected_release == 'Ubuntu 22.04') {
-            color = '#7e2f8e';
+            color = '#0072B2';
         } else if (selected_release == 'Ubuntu 22.10') {
             color = '#ff0900';
         } else if (selected_release == 'Ubuntu 23.04') {
@@ -221,7 +221,7 @@ function(Y) {
         } else if (selected_release == 'Ubuntu 23.10') {
             color = '#ffe81a';
         } else if (selected_release == 'Ubuntu 24.04') {
-            color = '#00e600';
+            color = '#D55E00';
         } else if (selected_release == 'Ubuntu 24.10') {
             color = '#05b8ea';
         } else if (selected_release == 'Ubuntu 25.04') {
@@ -229,9 +229,11 @@ function(Y) {
         } else if (selected_release == 'Ubuntu 25.10') {
             color = '#ff0900';
         } else if (selected_release == 'Ubuntu 26.04') {
-            color = '#ffae00';
+            color = '#009E73';
         } else if (selected_release == 'Ubuntu 26.10') {
-            color = '#ffe81a';
+            color = '#B07AA1';
+        } else if (selected_release == 'Ubuntu 27.04') {
+            color = '#E7298A';
         }
         o.value = "<div class=\"chart-wrap\"><span class=\"chart-text\">" + o.value + "</span><div class=\"chart\" style=\"width: " + scale(o.value / current_max) + "px; background-color: " + color + "\">&nbsp;</div></div>";
         return o.value;

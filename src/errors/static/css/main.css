@@ -270,8 +270,40 @@ table thead th:first-of-type {
 }
 #legend
 {
-    height: 45px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 18px;
     margin: 5px 0;
+    padding: 0;
+    list-style: none;
+}
+
+#legend li
+{
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    white-space: nowrap;
+}
+
+#legend .swatch
+{
+    width: 12px;
+    height: 12px;
+    border-radius: 2px;
+    flex: none;
+}
+
+#legend .lts .release
+{
+    font-weight: bold;
+}
+
+#legend .lts-badge
+{
+    color: #666;
+    font-size: 10px;
+    text-transform: uppercase;
 }
 
 svg text {

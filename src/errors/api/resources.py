@@ -19,82 +19,14 @@ from tastypie.resources import Resource
 from tastypie.serializers import Serializer
 
 from errors import cassie
+from errors.release_info import (
+    STANDARDS_SUFFIX,
+    precise_standards_color_mapping,
+    release_color_mapping,
+    supported_releases,
+)
 from errortracker import config, launchpad
 
-release_color_mapping = OrderedDict()
-
-# If you add or change colors here, also update the colors in
-# errors/static/js/most_common_problems.js and
-# errors/static/js/retracers.js .
-
-# mpt says they should follow a ROYGBV pattern
-# XXX: release colors could repeat (except for LTSes) as they will not appear
-# on the same graph e.g. 14.10 and 17.10 will not both be supported at the
-# same time
-release_color_mapping["Ubuntu 12.04"] = "#29b458"  # green
-release_color_mapping["Ubuntu 12.10"] = "#05b8ea"  # blue
-release_color_mapping["Ubuntu 13.04"] = "#4f2f8e"  # violet
-release_color_mapping["Ubuntu 13.10"] = "#d20700"  # red
-release_color_mapping["Ubuntu 14.04"] = "#ff8b00"  # orange
-release_color_mapping["Ubuntu 14.10"] = "#d9c200"  # yellow
-release_color_mapping["Ubuntu 15.04"] = "#00e600"  # green
-release_color_mapping["Ubuntu 15.10"] = "#05ead3"  # blue
-release_color_mapping["Ubuntu 16.04"] = "#7e2f8e"  # violet
-release_color_mapping["Ubuntu 16.10"] = "#ff0900"  # red
-release_color_mapping["Ubuntu 17.04"] = "#ffae00"  # orange
-release_color_mapping["Ubuntu 17.10"] = "#ffe81a"  # yellow
-release_color_mapping["Ubuntu 18.04"] = "#228b22"  # green
-release_color_mapping["Ubuntu 18.10"] = "#0066ff"  # blue
-release_color_mapping["Ubuntu 19.04"] = "#b353c6"  # violet
-release_color_mapping["Ubuntu 19.10"] = "#d20700"  # red
-release_color_mapping["Ubuntu 20.04"] = "#dd4814"  # orange
-release_color_mapping["Ubuntu 20.10"] = "#d9c200"  # yellow
-release_color_mapping["Ubuntu 21.04"] = "#00e600"  # green
-release_color_mapping["Ubuntu 21.10"] = "#05ead3"  # blue
-release_color_mapping["Ubuntu 22.04"] = "#7e2f8e"  # violet
-release_color_mapping["Ubuntu 22.10"] = "#ff0900"  # red
-release_color_mapping["Ubuntu 23.04"] = "#ffae00"  # orange
-release_color_mapping["Ubuntu 23.10"] = "#ffe81a"  # yellow
-release_color_mapping["Ubuntu 24.04"] = "#00e600"  # green
-release_color_mapping["Ubuntu 24.10"] = "#05b8ea"  # blue
-release_color_mapping["Ubuntu 25.04"] = "#7e2f8e"  # violet
-release_color_mapping["Ubuntu 25.10"] = "#ff0900"  # red
-release_color_mapping["Ubuntu 26.04"] = "#ffae00"  # orange
-release_color_mapping["Ubuntu 26.10"] = "#ffe81a"  # yellow
-release_color_mapping["Ubuntu 27.04"] = "#7e2f8e"  # violet
-
-precise_standards_color_mapping = {
-    "Ubuntu 12.10": "#8edbf4",
-    "Ubuntu 13.04": "#9f8acb",
-    "Ubuntu 13.10": "#d26c69",
-    "Ubuntu 14.04": "#ffc580",
-    "Ubuntu 14.10": "#ece180",
-    "Ubuntu 15.04": "#73e673",
-    "Ubuntu 15.10": "#00faed",
-    "Ubuntu 16.04": "#9859a5",
-    "Ubuntu 16.10": "#ff524d",
-    "Ubuntu 17.04": "#fabd39",
-    "Ubuntu 17.10": "#f5efbc",
-    "Ubuntu 18.04": "#32cd32",
-    "Ubuntu 18.10": "#99c2ff",
-    "Ubuntu 19.04": "#b88bc1",
-    "Ubuntu 19.10": "#d26c69",
-    "Ubuntu 20.04": "#f29573",
-    "Ubuntu 20.10": "#ece180",
-    "Ubuntu 21.04": "#73e673",
-    "Ubuntu 21.10": "#00faed",
-    "Ubuntu 22.04": "#9859a5",
-    "Ubuntu 22.10": "#ff524d",
-    "Ubuntu 23.04": "#fabd39",
-    "Ubuntu 23.10": "#f5efbc",
-    "Ubuntu 24.04": "#73e673",
-    "Ubuntu 24.10": "#8edbf4",
-    "Ubuntu 25.04": "#00faed",
-    "Ubuntu 25.10": "#9859a5",
-    "Ubuntu 26.04": "#fabd39",
-    "Ubuntu 26.10": "#f5efbc",
-    "Ubuntu 27.04": "#00faed",
-}
 # mapping of releases to codenames
 codenames = {
     "Ubuntu 12.04": "precise",
@@ -712,36 +644,14 @@ class AverageCrashesResource(ErrorsResource):
         version and field_parts.append(version)
         field = ":".join(field_parts)
         if not release:
-            # releases = sorted(release_color_mapping.items())
-            # By default only display non-EoL releases to make the
-            # legend fit better interim fix for LP: #1073560.
+            # Show only the releases with standard support. distro-info-data
+            # drops interims about nine months after release, so the legend
+            # does not accumulate EoL releases (LP: #1073560). Add colours
+            # to release_info.release_color_mapping when a new release
+            # opens; a missing colour falls back to black.
             releases = [
-                (r, release_color_mapping[r])
-                for r in release_color_mapping
-                if r
-                not in [
-                    "Ubuntu 12.04",
-                    "Ubuntu 12.10",
-                    "Ubuntu 13.04",
-                    "Ubuntu 13.10",
-                    "Ubuntu 14.04",
-                    "Ubuntu 14.10",
-                    "Ubuntu 15.04",
-                    "Ubuntu 15.10",
-                    "Ubuntu 16.04",
-                    "Ubuntu 16.10",
-                    "Ubuntu 17.04",
-                    "Ubuntu 17.10",
-                    "Ubuntu 18.10",
-                    "Ubuntu 19.04",
-                    "Ubuntu 19.10",
-                    "Ubuntu 20.10",
-                    "Ubuntu 21.04",
-                    "Ubuntu 21.10",
-                    "Ubuntu 22.10",
-                    "Ubuntu 23.04",
-                    "Ubuntu 23.10",
-                ]
+                (r, release_color_mapping.get(r, "#000000"))
+                for r in supported_releases()
             ]
         else:
             if release in release_color_mapping:
@@ -753,7 +663,7 @@ class AverageCrashesResource(ErrorsResource):
         for r, color in releases:
             f = "%s:%s" % (r, field) if field else r
             if r != "Ubuntu 12.04":
-                standards_color = precise_standards_color_mapping[r]
+                standards_color = precise_standards_color_mapping.get(r, color)
                 problems = cassie.get_average_crashes(f, r, 360)
                 recoverables = cassie.get_average_crashes("RecoverableProblem:" + f, r, 360)
 
@@ -772,7 +682,7 @@ class AverageCrashesResource(ErrorsResource):
                 output.append(
                     ResultObject(
                         {
-                            "key": "%s (by 12.04 standards)" % r,
+                            "key": r + STANDARDS_SUFFIX,
                             "values": res,
                             "color": standards_color,
                         }

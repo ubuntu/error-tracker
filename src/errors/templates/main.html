@@ -11,7 +11,6 @@
 
 <!-- mean time between failures graph -->
 <script src="{% static '/js/nvd3/nv.d3.min.js' %}"></script>
-<script src="{% static '/js/legend.js' %}"></script>
 <script src="{% static '/js/mean_time_between_failures.js' %}"></script>
 
 <!-- most common problems table -->
@@ -71,7 +70,7 @@
     </div>
     <div id="introduction">We collect hundreds of thousands of error reports daily
         from millions of machines. This helps measure reliability of …</div>
-    <div id="legend"><svg></svg></div>
+    <ul id="legend" aria-label="Ubuntu releases"></ul>
     <div id="mean"><svg style="height: 100%;"></svg></div>
     <div id="problem_set">
         <form autocomplete="off">
@@ -94,11 +93,8 @@
                                     <option>Ubuntu 27.04</option>
                                     <option>Ubuntu 26.10</option>
                                     <option>Ubuntu 26.04</option>
-                                    <option>Ubuntu 25.10</option>
-                                    <option>Ubuntu 25.04</option>
                                     <option>Ubuntu 24.04</option>
                                     <option>Ubuntu 22.04</option>
-                                    <option>Ubuntu 20.04</option>
                                 </select>
                             </span>
                             <span id="channel" style="display: none">

@@ -1,0 +1,83 @@
+from errors import release_info
+
+
+class FakeDistroInfo:
+    """Stand-in for distro_info.UbuntuDistroInfo with a fixed release set."""
+
+    def supported(self, today, result):
+        assert result == "release"
+        return ["22.04 LTS", "24.04 LTS", "26.04 LTS", "26.10", "27.04"]
+
+
+def supported():
+    return release_info.supported_releases(info=FakeDistroInfo())
+
+
+def relative_luminance(color):
+    def channel(value):
+        value = value / 255
+        return value / 12.92 if value <= 0.03928 else ((value + 0.055) / 1.055) ** 2.4
+
+    r, g, b = (int(color[i : i + 2], 16) for i in (1, 3, 5))
+    return 0.2126 * channel(r) + 0.7152 * channel(g) + 0.0722 * channel(b)
+
+
+def contrast(color, background="#FFFFFF"):
+    lighter, darker = sorted(
+        (relative_luminance(color), relative_luminance(background)), reverse=True
+    )
+    return (lighter + 0.05) / (darker + 0.05)
+
+
+def test_supported_releases_strips_lts_suffix():
+    assert supported() == [
+        "Ubuntu 22.04",
+        "Ubuntu 24.04",
+        "Ubuntu 26.04",
+        "Ubuntu 26.10",
+        "Ubuntu 27.04",
+    ]
+
+
+def test_average_crashes_keys_match_api_order():
+    assert release_info.average_crashes_keys(info=FakeDistroInfo()) == [
+        "Ubuntu 22.04 (excluding recoverable problems)",
+        "Ubuntu 22.04",
+        "Ubuntu 24.04 (excluding recoverable problems)",
+        "Ubuntu 24.04",
+        "Ubuntu 26.04 (excluding recoverable problems)",
+        "Ubuntu 26.04",
+        "Ubuntu 26.10 (excluding recoverable problems)",
+        "Ubuntu 26.10",
+        "Ubuntu 27.04 (excluding recoverable problems)",
+        "Ubuntu 27.04",
+    ]
+
+
+def test_average_crashes_ok_accepts_expected_keys():
+    keys = release_info.average_crashes_keys(info=FakeDistroInfo())
+    assert release_info.average_crashes_ok(
+        [{"key": key} for key in keys], info=FakeDistroInfo()
+    )
+
+
+def test_average_crashes_ok_rejects_a_missing_release():
+    keys = release_info.average_crashes_keys(info=FakeDistroInfo())[:-2]
+    assert not release_info.average_crashes_ok(
+        [{"key": key} for key in keys], info=FakeDistroInfo()
+    )
+
+
+def test_every_supported_release_has_a_colour():
+    for release in supported():
+        assert release in release_info.release_color_mapping
+
+
+def test_supported_release_colours_are_distinct():
+    colours = [release_info.release_color_mapping[r] for r in supported()]
+    assert len(colours) == len(set(colours))
+
+
+def test_supported_release_colours_have_contrast_on_white():
+    for release in supported():
+        assert contrast(release_info.release_color_mapping[release]) >= 3.0
