@@ -16,7 +16,6 @@
 # You should have received a copy of the GNU Affero Public License
 # along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
-import logging
 import random
 import socket
 
@@ -27,7 +26,7 @@ from daisy.metrics import get_metrics
 from errortracker import amqp_utils, cassandra_schema, config, swift_utils
 
 metrics = get_metrics("daisy.%s" % socket.gethostname())
-logger = logging.getLogger("daisy")
+logger = config.logger
 
 
 def write_policy_allow(oops_id, bytes_used, provider_data):

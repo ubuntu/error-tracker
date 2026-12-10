@@ -19,7 +19,6 @@
 # along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 import hashlib
-import logging
 import socket
 import time
 import uuid
@@ -30,10 +29,10 @@ from cassandra import WriteTimeout
 from cassandra.cqlengine.query import DoesNotExist
 
 from daisy.metrics import get_metrics
-from errortracker import cassandra_schema, oopses, utils
+from errortracker import cassandra_schema, config, oopses, utils
 
 metrics = get_metrics("daisy.%s" % socket.gethostname())
-logger = logging.getLogger("daisy")
+logger = config.logger
 
 
 def create_minimal_report_from_bson(data):
