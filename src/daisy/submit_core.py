@@ -89,6 +89,9 @@ def submit_core(request, oopsid, arch, system_token):
         logger.info(msg)
         metrics.meter("submit_core.no_matching_oops")
         return msg, 400
+    except Exception:
+        logger.exception("Exception while checking OOPS %s", oopsid)
+        return "Runtime Exception", 500
 
     # Only accept core files for architectures for which we have retracers,
     # this also won't write weird things like, (md64 or md64, which happened
@@ -96,11 +99,20 @@ def submit_core(request, oopsid, arch, system_token):
     if arch not in ("amd64", "arm64", "armhf", "i386"):
         return "Unsupported architecture", 400
 
-    message = write_to_swift(request.data, oopsid)
+    try:
+        data = request.data
+    except ConnectionResetError:
+        logger.exception("Connection reset while writing to swift in submit_core")
+        return "Connection reset.", 400
+    except Exception:
+        logger.exception("Exception while fetching request.data")
+        return "Runtime Exception", 500
+
+    message = write_to_swift(data, oopsid)
     if not message:
         # If not written to storage then write to log file
         msg = "Failure to write OOPS %s to storage provider" % (oopsid)
-        logger.info(msg)
+        logger.error(msg)
         # Return False and whoopsie will not try and upload it again.
         # However, we'll ask for a core file for a different crash with the
         # same SAS.
@@ -119,10 +131,16 @@ def submit_core(request, oopsid, arch, system_token):
         ).value
     except DoesNotExist:
         addr_sig = ""
+    except Exception:
+        logger.exception("Exception while fetching StacktraceAddressSignature for %s", oopsid)
+        addr_sig = ""
     # N.B. a report without an initial StacktraceAddressSignature won't be
     # written to the retracing index which is correct because there isn't a
     # way to identify similar ones without a SAS.
     if addr_sig and queued:
-        cassandra_schema.Indexes.create(key=b"retracing", column1=addr_sig, value=b"")
+        try:
+            cassandra_schema.Indexes.create(key=b"retracing", column1=addr_sig, value=b"")
+        except Exception:
+            logger.exception("Exception while creating retracing index for %s", oopsid)
 
     return oopsid, 200
