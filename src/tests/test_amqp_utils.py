@@ -177,7 +177,46 @@ def test_transport_failure_resets_connection_and_logs_context(
         channel.basic_publish.assert_not_called()
 
 
-@pytest.mark.parametrize("operation", ["enqueue", "get_queue_length"])
+@pytest.mark.parametrize(
+    "stage, error_type",
+    [
+        ("channel", amqp.exceptions.NotAllowed),
+        ("queue_declare", amqp.exceptions.PreconditionFailed),
+        ("queue_declare", amqp.exceptions.AccessRefused),
+    ],
+)
+def test_enqueue_nonrecoverable_amqp_error_returns_false(
+    connection_factory, caplog, stage, error_type
+):
+    connection = connection_factory.return_value
+    channel = connection.channel.return_value
+    error = error_type("not a recoverable transport failure")
+    target = connection if stage == "channel" else channel
+    getattr(target, stage).side_effect = error
+
+    assert amqp_utils.enqueue("example-oops:swift", "retrace_amd64") is False
+
+    connection.collect.assert_not_called()
+    assert "Failed to enqueue" in caplog.text
+    assert any(record.exc_info and record.exc_info[1] is error for record in caplog.records)
+    if stage != "channel":
+        channel.close.assert_called_once_with()
+
+
+def test_enqueue_unexpected_error_returns_false(connection_factory, caplog):
+    connection = connection_factory.return_value
+    channel = connection.channel.return_value
+    error = ValueError("invalid configuration")
+    channel.queue_declare.side_effect = error
+
+    assert amqp_utils.enqueue("example-oops:swift", "retrace_amd64") is False
+
+    connection.collect.assert_not_called()
+    assert "Unexpected error while enqueueing" in caplog.text
+    assert any(record.exc_info and record.exc_info[1] is error for record in caplog.records)
+    channel.close.assert_called_once_with()
+
+
 @pytest.mark.parametrize(
     "stage, error_type",
     [
@@ -187,8 +226,8 @@ def test_transport_failure_resets_connection_and_logs_context(
         ("queue_declare", ValueError),
     ],
 )
-def test_nonrecoverable_operation_error_propagates(
-    connection_factory, operation, stage, error_type
+def test_get_queue_length_nonrecoverable_error_propagates(
+    connection_factory, stage, error_type
 ):
     connection = connection_factory.return_value
     channel = connection.channel.return_value
@@ -197,7 +236,7 @@ def test_nonrecoverable_operation_error_propagates(
     getattr(target, stage).side_effect = error
 
     with pytest.raises(error_type) as raised:
-        call_queue_operation(operation)
+        amqp_utils.get_queue_length("retrace_amd64")
 
     assert raised.value is error
     if stage != "channel":
@@ -274,10 +313,13 @@ def test_cleanup_failure_does_not_mask_original_exception(connection_factory, op
     channel.queue_declare.side_effect = original
     channel.close.side_effect = cleanup
 
-    with pytest.raises(amqp.exceptions.PreconditionFailed) as raised:
-        call_queue_operation(operation)
+    if operation == "enqueue":
+        assert call_queue_operation(operation) is False
+    else:
+        with pytest.raises(amqp.exceptions.PreconditionFailed) as raised:
+            call_queue_operation(operation)
+        assert raised.value is original
 
-    assert raised.value is original
     assert amqp_utils._connection is None
     assert any(record.exc_info and record.exc_info[1] is cleanup for record in caplog.records)
 
@@ -308,3 +350,27 @@ def test_enqueue_after_failed_publish_uses_fresh_connection(connection_factory):
     failed.collect.assert_called_once_with()
     failed.channel.return_value.basic_publish.assert_called_once()
     healthy.channel.return_value.basic_publish.assert_called_once()
+
+
+def test_close_connection_closes_connected_client(connection_factory):
+    connection = amqp_utils.get_connection()
+    connection.connected = True
+
+    amqp_utils.close_connection()
+
+    assert amqp_utils._connection is None
+    connection.close.assert_called_once_with()
+    connection.collect.assert_not_called()
+
+
+def test_close_connection_falls_back_to_collect_on_error(connection_factory, caplog):
+    connection = amqp_utils.get_connection()
+    connection.connected = True
+    connection.close.side_effect = ConnectionResetError("close failed")
+
+    amqp_utils.close_connection()
+
+    assert amqp_utils._connection is None
+    connection.close.assert_called_once_with()
+    connection.collect.assert_called_once_with()
+    assert "AMQP connection close failed" in caplog.text
