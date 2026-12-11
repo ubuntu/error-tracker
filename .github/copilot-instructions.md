@@ -176,7 +176,7 @@ The charm is a **machine charm** targeting `ubuntu@24.04`. It deploys the Error 
 - **Cassandra OperationTimedOut**: Cassandra can hang unexpectedly. Kill and restart the container.
 - **Tests require external services**: Unit tests cannot run without Cassandra, RabbitMQ, and Swift. In constrained environments, rely on linting (`ruff check --preview .`) for validation and push to CI for full test runs.
 - **Spread tests run in LXD VMs**: The spread test framework launches LXD virtual machines. This requires LXD and charmcraft snaps and will not work in containerized/sandboxed CI environments without nested virtualization.
-- **Charm build requires disk space**: The `build-and-test-charm` CI job frees disk space before building because the charm pack process can be disk-intensive.
+- **Charm build requires disk space**: The `build-and-test-charm` CI workflow splits into `build` (pack and upload the charm artifact), `test` (download the artifact and run the spread suite against it), and `publish` (upload the tested artifact to Charmhub on `main` or manual dispatch). The build and test jobs free disk space because packing and LXD VMs are disk-intensive.
 - **GDB workaround in integration tests**: The integration test (`tests/errortracker/integration/task.sh`) creates `/usr/lib/debug/.dwz` to work around a GDB bug (LP#1818918) that affects apport retracing.
 
 

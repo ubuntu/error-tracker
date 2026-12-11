@@ -8,6 +8,9 @@ on:
     branches:
     - main
 
+permissions:
+  contents: read
+
 env:
   DEBIAN_FRONTEND: noninteractive
 
@@ -46,13 +49,38 @@ jobs:
           github-token: "${{ secrets.GITHUB_TOKEN }}"
           charm-path: .
 
-  pack-charm:
+  build:
     name: Build charm
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@08eba0b27e820071cde6df949e0beb9ba4906955 # v4.3.0
+        with:
+          persist-credentials: false
+
+      - name: Setup LXD
+        uses: canonical/setup-lxd@a3c85fc6fb7fff43fcfeae87659e41a8f635b7dd
+
+      - name: Install charmcraft
+        run: sudo snap install charmcraft --classic
+
+      - name: Pack charm
+        run: charmcraft pack -v
+
+      - name: Upload charm artifact
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: charm
+          path: "*.charm"
+          if-no-files-found: error
+
+  test:
+    name: Test charm
+    needs: build
     runs-on: ubuntu-latest
     steps:
       - name: Free Disk Space (Ubuntu)
         uses: Hyask/free-disk-space@4f025bdd96db60187593b61863469bfc94c97833 # v1.3.1+apt-get-quiet
-        # uses: jlumbroso/free-disk-space@54081f138730dfa15788a46383842cd2f914a1be # v1.3.1
         with:
           tool-cache: true  # We don't need any pre-cached tools
           large-packages: false  # Not so much disk gained for too long runtime
@@ -68,24 +96,48 @@ jobs:
       - name: Install ~~charmcraft~~spread
         run: sudo snap install charmcraft --classic
 
-      - name: Pack charm
-        run: charmcraft pack -v
+      - name: Download charm artifact
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: charm
+          path: .
 
       - name: Run charm tests
         run: |
           charmcraft.spread -v charm/tests/
 
-      - name: Upload charm artifact
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+  publish:
+    name: Publish to Charmhub
+    if: github.ref == 'refs/heads/main'
+    needs:
+      - lint
+      - lib-check
+      - test
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@08eba0b27e820071cde6df949e0beb9ba4906955 # v4.3.0
         with:
-          name: error-tracker.charm
-          path: "*.charm"
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Download charm artifact
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: charm
+          path: dist
+
+      - name: Resolve the charm path
+        id: charm
+        run: echo "path=$(ls dist/*.charm)" >> "$GITHUB_OUTPUT"
 
       - name: Upload charm to charmhub
         uses: canonical/charming-actions/upload-charm@1753e0803f70445132e92acd45c905aba6473225 # 2.7.0
         with:
           credentials: '${{ secrets.CHARMHUB_TOKEN }}'
           github-token: '${{ secrets.GITHUB_TOKEN }}'
+          channel: ${{ inputs.channel || 'latest/edge' }}
           tag-prefix: error-tracker
-          built-charm-path: error-tracker_ubuntu@24.04-amd64.charm
-        if: github.ref == 'refs/heads/main'
+          built-charm-path: ${{ steps.charm.outputs.path }}
