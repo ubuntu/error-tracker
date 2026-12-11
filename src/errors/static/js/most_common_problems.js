@@ -370,7 +370,7 @@ function(Y) {
                      * on the server side. */
                     Y.io.queue.start();
 
-                    /* Initialize without the color information */
+                    /* Render the table; selected_release_color is set above. */
                     table.datasource.onDataReturnInitializeTable(e);
                 },
                 failure: function (e) {

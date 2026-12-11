@@ -106,15 +106,24 @@ def test_palette_is_injective_over_a_support_window():
 
 
 def test_palette_covers_the_longest_support_window():
-    # An LTS is supported for five years plus a few weeks from its creation
-    # date, six months before release; check the installed distro-info-data
-    # never has a support window longer than the palette.
+    # A supported set spans at most twelve six-monthly releases, so it gets
+    # distinct colours iff no support window spans more releases than the
+    # palette holds. supported() keeps a release until the later of its eol
+    # and eol_server dates, starting from its created date; mirror that
+    # here. getattr() keeps the test working with distro_info versions that
+    # predate the eol-server column.
     info = distro_info.UbuntuDistroInfo()
     releases = info.get_all(result="object")
     for release in releases:
-        if release.eol is None:
+        eols = [
+            date
+            for date in (release.eol, getattr(release, "eol_server", None))
+            if date is not None
+        ]
+        if not eols:
             continue
-        window = [r for r in releases if release.created <= r.created <= release.eol]
+        end = max(eols)
+        window = [r for r in releases if release.created <= r.created <= end]
         assert len(window) <= len(release_info.PALETTE)
 
 

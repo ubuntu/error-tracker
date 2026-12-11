@@ -11,12 +11,15 @@ import re
 import distro_info
 
 # Graph colours, indexed by the release's position in the six-monthly
-# cadence. An LTS is supported for five years plus a few weeks from its
-# creation date, which spans twelve releases, so any supported set gets
-# twelve consecutive entries and therefore distinct colours. Releases six
-# years apart share a colour; they are never plotted together on the front
-# page. Every colour has at least 3:1 contrast on white
-# (tests/test_release_info.py).
+# cadence: consecutive releases get consecutive indices, so any twelve
+# consecutive releases cover the palette exactly once. The front page
+# plots the standard-supported set, whose span from the oldest to the
+# newest release is at most twelve six-monthly releases (an LTS is
+# supported from about six months before its release until five years and
+# a few weeks after it, and interims live nine months), so the plotted
+# releases always get distinct colours. Releases six years apart share a
+# colour; they are never plotted together on the front page. Every colour
+# has at least 3:1 contrast on white (tests/test_release_info.py).
 PALETTE = (
     "#0072B2",  # blue
     "#332288",  # navy
@@ -82,15 +85,21 @@ def dropdown_releases(today=None, info=None):
     return sorted((_api_name(v) for v in versions), key=_version_tuple, reverse=True)
 
 
+# The tracker has no reports before 12.04; keep older releases out of the
+# instance graphs.
+FIRST_RELEASE = (12, 4)
+
+
 def all_releases(info=None):
-    """Return every release distro-info-data knows, oldest first.
+    """Return every release the tracker has data for, oldest first.
 
     The instance graphs show historical releases too, so they need more
     than the supported set; the palette no longer doubles as their list.
     """
     if info is None:
         info = distro_info.UbuntuDistroInfo()
-    return [_api_name(version) for version in info.get_all(result="release")]
+    releases = [_api_name(version) for version in info.get_all(result="release")]
+    return [release for release in releases if _version_tuple(release) >= FIRST_RELEASE]
 
 
 def average_crashes_keys(today=None, info=None):

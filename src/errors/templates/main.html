@@ -20,7 +20,9 @@ calls errors_legend() from the removed legend.js.{% endcomment %}
 <script type="text/javascript" src="{% static '/js/yui/build/yui/yui-min.js' %}"></script>
 <script type="text/javascript" src="{% static '/js/yui/build/io-queue/io-queue-min.js' %}"></script>
 <script type="text/javascript" src="{% static '/js/yui/build/gallery-datasource-manage-stale/manage-stale-min.js' %}"></script>
-<script type="text/javascript" src="{% static '/js/most_common_problems.js' %}"></script>
+{% comment %}Cache-busted like mean_time_between_failures.js above: a stale
+copy would keep colouring the table from its own palette copy.{% endcomment %}
+<script type="text/javascript" src="{% static '/js/most_common_problems.js' %}?v=2"></script>
 
 <script type="text/javascript">
     {% if authenticated %}
