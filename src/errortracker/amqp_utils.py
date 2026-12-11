@@ -1,3 +1,4 @@
+import atexit
 import errno
 import socket
 from datetime import datetime, timezone
@@ -63,11 +64,33 @@ def reset_connection():
             logger.warning("AMQP connection cleanup failed", exc_info=True)
 
 
+def close_connection():
+    """Close cached AMQP connection cleanly on process exit."""
+    global _connection
+    connection, _connection = _connection, None
+    if connection is not None:
+        try:
+            if connection.connected:
+                connection.close()
+            else:
+                connection.collect()
+        except Exception:
+            logger.warning("AMQP connection close failed", exc_info=True)
+            try:
+                connection.collect()
+            except Exception:
+                logger.warning("AMQP connection cleanup failed", exc_info=True)
+
+
+atexit.register(close_connection)
+
+
 def get_connection():
     """Return a connected client, or None on a recoverable transport failure."""
     global _connection
     if _connection is not None:
         if _connection.connected:
+            logger.info("Reusing the singleton connection to AMQP")
             return _connection
         logger.warning("Discarding disconnected AMQP connection to %s", config.amqp_creds["host"])
         reset_connection()
@@ -112,6 +135,9 @@ def get_queue_length(queue: str) -> int | None:
             raise
         reset_connection()
         return None
+    except Exception:
+        logger.exception("Unexpected error while getting queue length for %s", queue)
+        raise
     finally:
         _close_channel_safely(channel)
 
@@ -136,10 +162,15 @@ def enqueue(message: str, queue: str):
         return True
     except amqplib_error_types as e:
         logger.exception("Failed to enqueue %s on %s", message, queue)
-        if not is_amqplib_connection_error(e):
-            raise
-        # Could not connect / interrupted connection
-        reset_connection()
+        if is_amqplib_connection_error(e):
+            # Could not connect / interrupted connection
+            reset_connection()
+        return False
+    except amqp.exceptions.AMQPError:
+        logger.exception("Failed to enqueue %s on %s", message, queue)
+        return False
+    except Exception:
+        logger.exception("Unexpected error while enqueueing %s on %s", message, queue)
         return False
     finally:
         _close_channel_safely(channel)

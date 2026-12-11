@@ -19,7 +19,6 @@
 # along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 import hashlib
-import logging
 import socket
 import time
 import uuid
@@ -30,10 +29,10 @@ from cassandra import WriteTimeout
 from cassandra.cqlengine.query import DoesNotExist
 
 from daisy.metrics import get_metrics
-from errortracker import cassandra_schema, oopses, utils
+from errortracker import cassandra_schema, config, oopses, utils
 
 metrics = get_metrics("daisy.%s" % socket.gethostname())
-logger = logging.getLogger("daisy")
+logger = config.logger
 
 
 def create_minimal_report_from_bson(data):
@@ -76,6 +75,9 @@ def submit(request, system_token):
         data = request.data
     except ConnectionResetError:
         return "Connection reset.", 400
+    except Exception:
+        logger.exception("Runtime exception while fetching request.data")
+        return "Runtime Exception", 500
     try:
         if not bson.is_valid(data):
             metrics.meter("invalid.invalid_bson")
@@ -89,6 +91,9 @@ def submit(request, system_token):
         return "Invalid BSON Document.", 400
     except MemoryError:
         metrics.meter("invalid.memory_error_bson")
+        return "Invalid BSON.", 400
+    except Exception:
+        logger.exception("Exception while decoding BSON")
         return "Invalid BSON.", 400
 
     oops_id = str(uuid.uuid1())
@@ -150,6 +155,8 @@ def submit(request, system_token):
                 return "Crash already reported.", 409
         except IndexError:
             pass
+        except Exception:
+            logger.exception("Exception while checking SystemOOPSHashes")
     # according to debian policy neither the package or version should have
     # utf8 in it but either some archives do not know that or something is
     # wonky with apport
@@ -249,19 +256,26 @@ def submit(request, system_token):
         )
     except WriteTimeout:
         msg = "%s: WriteTimeout with %s keys." % (system_token, len(list(data.keys())))
-        logger.info(msg)
+        logger.exception(msg)
         logger.info("%s: The keys are %s" % (system_token, list(data.keys())))
         logger.info("%s: The crash has a ProblemType of: %s" % (system_token, problem_type))
         if "Traceback" in data:
             logger.info("%s: The crash has a python traceback." % system_token)
-        raise
+        return "Write Timeout", 400
+    except Exception:
+        logger.exception("Exception while inserting OOPS %s", oops_id)
+        return "Runtime Exception", 500
     msg = "(%s) inserted into OOPS CF" % (oops_id)
     logger.info(msg)
     metrics.meter("success.oopses")
     if arch:
         metrics.meter("success.oopses.%s" % arch)
 
-    output, code = bucket(oops_id, data, day_key)
+    try:
+        output, code = bucket(oops_id, data, day_key)
+    except Exception:
+        logger.exception("Exception while bucketing OOPS %s", oops_id)
+        return "Runtime Exception", 500
     return (output, code)
 
 
@@ -308,6 +322,8 @@ def bucket(oops_id, data, day_key):
                 ).value.decode()
             except DoesNotExist:
                 metrics.meter("missing.crash_signature")
+            except Exception:
+                logger.exception("Exception while fetching crash signature for %s", oops_id)
         failed_to_retrace = False
         if crash_sig.startswith("failed:"):
             failed_to_retrace = True
@@ -328,6 +344,8 @@ def bucket(oops_id, data, day_key):
             except DoesNotExist:
                 metrics.meter("missing.missing_retraced_stacktrace")
                 pass
+            except Exception:
+                logger.exception("Exception while fetching stacktrace for %s", oops_id)
         retry = False
         # If the retrace was successful but we don't have a stacktrace
         # something is wrong, so try retracing it again.
@@ -388,6 +406,8 @@ def bucket(oops_id, data, day_key):
                     waiting = True
                 except DoesNotExist:
                     pass
+                except Exception:
+                    logger.exception("Exception while checking retracing index for %s", oops_id)
 
             if not waiting and utils.retraceable_release(release):
                 # there will not be a debug symbol version of the package so
