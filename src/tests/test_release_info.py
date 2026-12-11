@@ -4,7 +4,12 @@ from errors import release_info
 
 
 class FakeDistroInfo:
-    """Stand-in for distro_info.UbuntuDistroInfo with a fixed release set."""
+    """Stand-in for distro_info.UbuntuDistroInfo with a fixed release set.
+
+    These are synthetic versions that will not become outdated in the
+    future: the stub ignores ``today``, so the tests do not depend on the
+    real release set or the current date.
+    """
 
     def supported(self, today, result):
         assert result == "release"
