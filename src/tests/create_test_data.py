@@ -1,5 +1,4 @@
 import locale
-import logging
 import uuid
 from datetime import datetime, timedelta
 
@@ -12,11 +11,6 @@ from errortracker import utils
 
 
 def create_test_data(datetime_now=datetime.now()):
-    # disable daisy logger temporarily
-    daisy_logger = logging.getLogger("daisy")
-    daisy_logger_level = daisy_logger.level
-    daisy_logger.setLevel(51)  # CRITICAL is 50, so let's go higher
-
     # Make sure the datetime will get formatted "correctly" in that cursed time format: Mon May  5 14:46:10 2025
     locale.setlocale(locale.LC_ALL, "C.UTF-8")
 
@@ -219,9 +213,6 @@ def create_test_data(datetime_now=datetime.now()):
     from tools import unique_users_daily_update
 
     unique_users_daily_update.main()
-
-    # re-enable daisy logger
-    daisy_logger.setLevel(daisy_logger_level)
 
 
 if __name__ == "__main__":
