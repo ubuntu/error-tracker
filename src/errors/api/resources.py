@@ -19,13 +19,7 @@ from tastypie.resources import Resource
 from tastypie.serializers import Serializer
 
 from errors import cassie
-from errors.release_info import (
-    precise_standards_color_mapping,
-    release_color,
-    release_color_mapping,
-    standards_key,
-    supported_releases,
-)
+from errors.release_info import all_releases, release_color, supported_releases
 from errortracker import config, launchpad
 
 # mapping of releases to codenames
@@ -190,7 +184,7 @@ class InstanceCountResource(ErrorsResource):
     def obj_get_list(self, bundle):
         limit = int(bundle.request.GET.get("limit", self._meta.limit))
         results = []
-        for release in release_color_mapping:
+        for release in all_releases():
             release_results = [
                 {"date": date, "value": result}
                 for date, result in cassie.get_crash_count(0, limit, release)
@@ -201,7 +195,7 @@ class InstanceCountResource(ErrorsResource):
                         {
                             "release": release,
                             "value": release_results,
-                            "color": release_color_mapping[release],
+                            "color": release_color(release),
                         }
                     )
                 )
@@ -647,9 +641,8 @@ class AverageCrashesResource(ErrorsResource):
         if not release:
             # Show only the releases with standard support. distro-info-data
             # drops interims about nine months after release, so the legend
-            # does not accumulate EoL releases (LP: #1073560). Add colours
-            # to release_info.release_color_mapping when a new release
-            # opens; until then release_color() picks a fallback colour.
+            # does not accumulate EoL releases (LP: #1073560). Colours come
+            # from the release's place in the six-monthly cadence.
             releases = [(r, release_color(r)) for r in supported_releases()]
         else:
             releases = [(release, release_color(release))]
@@ -657,39 +650,9 @@ class AverageCrashesResource(ErrorsResource):
         output = []
         for r, color in releases:
             f = "%s:%s" % (r, field) if field else r
-            if r != "Ubuntu 12.04":
-                standards_color = precise_standards_color_mapping.get(r, color)
-                problems = cassie.get_average_crashes(f, r, 360)
-                recoverables = cassie.get_average_crashes("RecoverableProblem:" + f, r, 360)
-
-                # Combine the Crash and RecoverableProblem data.
-                combined = {}
-                for item in problems:
-                    combined[item[0]] = item[1]
-                for item in recoverables:
-                    if item[0] in combined:
-                        combined[item[0]] -= item[1]
-                combined = sorted(
-                    list(combined.items()), key=cmp_to_key(lambda x, y: x[0] <= y[0])
-                )
-
-                res = [{"x": result[0] * 1000, "y": result[1]} for result in combined]
-                output.append(
-                    ResultObject(
-                        {
-                            "key": standards_key(r),
-                            "values": res,
-                            "color": standards_color,
-                        }
-                    )
-                )
-
-                res = [{"x": result[0] * 1000, "y": result[1]} for result in problems]
-                output.append(ResultObject({"key": r, "values": res, "color": color}))
-            else:
-                results = cassie.get_average_crashes(f, r, 360)
-                res = [{"x": result[0] * 1000, "y": result[1]} for result in results]
-                output.append(ResultObject({"key": r, "values": res, "color": color}))
+            problems = cassie.get_average_crashes(f, r, 360)
+            res = [{"x": result[0] * 1000, "y": result[1]} for result in problems]
+            output.append(ResultObject({"key": r, "values": res, "color": color}))
         return output
 
 
@@ -704,10 +667,19 @@ class AverageInstancesResource(ErrorsResource):
     def obj_get_list(self, bundle):
         bucketid = unquote(bundle.request.GET.get("id", None))
         results = []
-        for release, color in release_color_mapping.items():
+        for release in all_releases():
             raw = cassie.get_average_instances(bucketid, release, 360)
             values = [{"x": i[0] * 1000, "y": i[1]} for i in raw]
-            results.append(ResultObject({"key": release, "values": values, "color": color}))
+            if values:
+                results.append(
+                    ResultObject(
+                        {
+                            "key": release,
+                            "values": values,
+                            "color": release_color(release),
+                        }
+                    )
+                )
         return results
 
 

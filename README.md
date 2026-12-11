@@ -114,15 +114,6 @@ ongoing to change that, the best that can be done for now, is to search the repo
 for both previous series `codename` (like `questing`) as well as version number
 (like `25.10`).
 
-The front-page graph takes its default release set from distro-info-data
-(`src/errors/release_info.py`), so an interim release drops out about nine
-months after it is released and an LTS stays until its standard support ends.
-The release filter on the front page lists the same releases plus the ESM-only
-LTSes. A new series should still get a colour in `release_color_mapping` there,
-mirrored in `static/js/most_common_problems.js`; until it does, it is drawn in
-one of `FALLBACK_COLORS`. The retracer graph (`static/js/retracers.js`) has its
-own release list and positional palette.
-
 #### Deployment
 
 In addition to changes to this repo, all the deployment machines need to be

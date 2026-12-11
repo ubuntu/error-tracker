@@ -116,14 +116,6 @@ d3.selection.prototype.moveToFront = function() {
 	}); 
 };
 
-/* The counting-normalised series: release_info.STANDARDS_SUFFIX, or the
- * "(by 12.04 standards)" label an API server not yet upgraded still sends. */
-var STANDARDS_SERIES_RE = / \((excluding recoverable problems|by [0-9.]+ standards)\)$/;
-
-function is_standards_series(key) {
-    return STANDARDS_SERIES_RE.test(key);
-}
-
 function is_lts_release(key) {
     var match = key.match(/^Ubuntu (\d{2})\.04$/);
     return match && parseInt(match[1], 10) % 2 === 0;
@@ -153,13 +145,6 @@ function mean_time_between_failures_request(url, external_legend, constrain) {
 
     d3.json(url, function(data) {
         var series = data.objects;
-        if (external_legend) {
-            /* The counting-normalised series doubles every release. The
-             * front page only plots the raw series; the API keeps both. */
-            series = series.filter(function (d) {
-                return !is_standards_series(d.key);
-            });
-        }
         nv.addGraph(function() {
 
             /* Chart */

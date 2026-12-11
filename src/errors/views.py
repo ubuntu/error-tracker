@@ -92,7 +92,10 @@ def main(request):
     c["authenticated"] = request.user.is_authenticated
     c["username"] = request.user.username
     c["request_full_path"] = request.get_full_path
-    c["releases"] = release_info.dropdown_releases()
+    c["releases"] = [
+        (release, release_info.release_color(release))
+        for release in release_info.dropdown_releases()
+    ]
     c.update(common_c())
     return render(request, "main.html", c)
 

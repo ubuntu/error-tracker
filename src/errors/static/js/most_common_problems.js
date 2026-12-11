@@ -9,6 +9,7 @@ YUI().use('node', 'io-queue', 'io-form', 'datatable', 'datatable-sort',
 function(Y) {
     query_string = Y.QueryString.parse (window.location.search.slice(1));
     var selected_release;
+    var selected_release_color = '#aea7a0';
     /* The largest instance count in the data. */
     var current_max = 1;
     /* Asynchronously fetched Launchpad data for the table */
@@ -168,74 +169,10 @@ function(Y) {
     }
 
     var chartFormatter = function(o) {
-        // TODO move this into the CSS by using release classes
-        // Meanwhile, if you add or change colors here, also update the colors
-        // in release_info.py.
-        var color = '#aea7a0';
-        if (selected_release == 'Ubuntu 12.04') {
-            color = '#29b458';
-        } else if (selected_release == 'Ubuntu 12.10') {
-            color = '#05b8ea';
-        } else if (selected_release == 'Ubuntu 13.04') {
-            color = '#4f2f8e';
-        } else if (selected_release == 'Ubuntu 13.10') {
-            color = '#d20700';
-        } else if (selected_release == 'Ubuntu 14.04') {
-            color = '#ff8b00';
-        } else if (selected_release == 'Ubuntu 14.10') {
-            color = '#d9c200';
-        } else if (selected_release == 'Ubuntu 15.04') {
-            color = '#00e600';
-        } else if (selected_release == 'Ubuntu 15.10') {
-            color = '#05ead3';
-        } else if (selected_release == 'Ubuntu 16.04') {
-            color = '#7e2f8e';
-        } else if (selected_release == 'Ubuntu 16.10') {
-            color = '#ff0900';
-        } else if (selected_release == 'Ubuntu 17.04') {
-            color = '#ffae00';
-        } else if (selected_release == 'Ubuntu 17.10') {
-            color = '#ffe81a';
-        } else if (selected_release == 'Ubuntu 18.04') {
-            color = '#228b22';
-        } else if (selected_release == 'Ubuntu 18.10') {
-            color = '#0066ff';
-        } else if (selected_release == 'Ubuntu 19.04') {
-            color = '#b353c6';
-        } else if (selected_release == 'Ubuntu 19.10') {
-            color = '#d20700';
-        } else if (selected_release == 'Ubuntu 20.04') {
-            color = '#dd4814';
-        } else if (selected_release == 'Ubuntu 20.10') {
-            color = '#d9c200';
-        } else if (selected_release == 'Ubuntu 21.04') {
-            color = '#00e600';
-        } else if (selected_release == 'Ubuntu 21.10') {
-            color = '#05ead3';
-        } else if (selected_release == 'Ubuntu 22.04') {
-            color = '#0072B2';
-        } else if (selected_release == 'Ubuntu 22.10') {
-            color = '#ff0900';
-        } else if (selected_release == 'Ubuntu 23.04') {
-            color = '#ffae00';
-        } else if (selected_release == 'Ubuntu 23.10') {
-            color = '#ffe81a';
-        } else if (selected_release == 'Ubuntu 24.04') {
-            color = '#D55E00';
-        } else if (selected_release == 'Ubuntu 24.10') {
-            color = '#05b8ea';
-        } else if (selected_release == 'Ubuntu 25.04') {
-            color = '#7e2f8e';
-        } else if (selected_release == 'Ubuntu 25.10') {
-            color = '#ff0900';
-        } else if (selected_release == 'Ubuntu 26.04') {
-            color = '#009E73';
-        } else if (selected_release == 'Ubuntu 26.10') {
-            color = '#B07AA1';
-        } else if (selected_release == 'Ubuntu 27.04') {
-            color = '#E7298A';
-        }
-        o.value = "<div class=\"chart-wrap\"><span class=\"chart-text\">" + o.value + "</span><div class=\"chart\" style=\"width: " + scale(o.value / current_max) + "px; background-color: " + color + "\">&nbsp;</div></div>";
+        // The colour comes from the selected release option, which the view
+        // renders from release_info.release_color(), so the palette has a
+        // single definition.
+        o.value = "<div class=\"chart-wrap\"><span class=\"chart-text\">" + o.value + "</span><div class=\"chart\" style=\"width: " + scale(o.value / current_max) + "px; background-color: " + selected_release_color + "\">&nbsp;</div></div>";
         return o.value;
     }
 
@@ -375,6 +312,15 @@ function(Y) {
                     // Cache for later.
                     var qs = Y.QueryString.parse (e.request.slice(2));
                     selected_release = qs.release;
+                    selected_release_color = '#aea7a0';
+                    if (selected_release) {
+                        Y.one('#release_interval').get('options').each(function () {
+                            if (this.get('value') == selected_release) {
+                                selected_release_color =
+                                    this.getAttribute('data-color') || selected_release_color;
+                            }
+                        });
+                    }
                     /* We get the data sorted from the API. */
                     if (e.response.results.length > 0) {
                         current_max = e.response.results[0].count;

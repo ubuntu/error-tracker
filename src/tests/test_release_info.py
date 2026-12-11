@@ -1,3 +1,5 @@
+import distro_info
+
 from errors import release_info
 
 
@@ -11,6 +13,20 @@ class FakeDistroInfo:
     def supported_esm(self, today, result):
         assert result == "release"
         return ["18.04 LTS", "20.04 LTS", "22.04 LTS", "24.04 LTS", "26.04 LTS"]
+
+    def get_all(self, result):
+        assert result == "release"
+        return [
+            "18.04 LTS",
+            "20.04 LTS",
+            "22.04 LTS",
+            "22.10",
+            "24.04 LTS",
+            "24.10",
+            "26.04 LTS",
+            "26.10",
+            "27.04",
+        ]
 
 
 def supported():
@@ -44,18 +60,7 @@ def test_supported_releases_strips_lts_suffix():
 
 
 def test_average_crashes_keys_match_api_order():
-    assert release_info.average_crashes_keys(info=FakeDistroInfo()) == [
-        "Ubuntu 22.04 (excluding recoverable problems)",
-        "Ubuntu 22.04",
-        "Ubuntu 24.04 (excluding recoverable problems)",
-        "Ubuntu 24.04",
-        "Ubuntu 26.04 (excluding recoverable problems)",
-        "Ubuntu 26.04",
-        "Ubuntu 26.10 (excluding recoverable problems)",
-        "Ubuntu 26.10",
-        "Ubuntu 27.04 (excluding recoverable problems)",
-        "Ubuntu 27.04",
-    ]
+    assert release_info.average_crashes_keys(info=FakeDistroInfo()) == supported()
 
 
 def test_average_crashes_ok_accepts_expected_keys():
@@ -66,31 +71,46 @@ def test_average_crashes_ok_accepts_expected_keys():
 
 
 def test_average_crashes_ok_rejects_a_missing_release():
-    keys = release_info.average_crashes_keys(info=FakeDistroInfo())[:-2]
+    keys = release_info.average_crashes_keys(info=FakeDistroInfo())[:-1]
     assert not release_info.average_crashes_ok(
         [{"key": key} for key in keys], info=FakeDistroInfo()
     )
 
 
-def test_every_supported_release_has_a_colour():
-    for release in supported():
-        assert release in release_info.release_color_mapping
-
-
 def test_supported_release_colours_are_distinct():
-    colours = [release_info.release_color_mapping[r] for r in supported()]
+    colours = [release_info.release_color(r) for r in supported()]
     assert len(colours) == len(set(colours))
 
 
-def test_supported_release_colours_have_contrast_on_white():
-    for release in supported():
-        assert contrast(release_info.release_color_mapping[release]) >= 3.0
+def test_palette_colours_have_contrast_on_white():
+    for color in release_info.PALETTE:
+        assert contrast(color) >= 3.0
 
 
-def test_standards_key_matches_average_crashes_keys():
-    keys = release_info.average_crashes_keys(info=FakeDistroInfo())
-    assert keys[0::2] == [release_info.standards_key(r) for r in supported()]
-    assert keys[1::2] == supported()
+def test_palette_is_injective_over_a_support_window():
+    # A standard-supported set spans at most twelve six-monthly releases.
+    window_size = 12
+    assert len(release_info.PALETTE) >= window_size
+    releases = [
+        "Ubuntu %d.%02d" % (year, month) for year in range(20, 32) for month in (4, 10)
+    ]
+    for start in range(len(releases) - window_size + 1):
+        window = releases[start : start + window_size]
+        colours = [release_info.release_color(r) for r in window]
+        assert len(colours) == len(set(colours))
+
+
+def test_palette_covers_the_longest_support_window():
+    # An LTS is supported for five years plus a few weeks from its creation
+    # date, six months before release; check the installed distro-info-data
+    # never has a support window longer than the palette.
+    info = distro_info.UbuntuDistroInfo()
+    releases = info.get_all(result="object")
+    for release in releases:
+        if release.eol is None:
+            continue
+        window = [r for r in releases if release.created <= r.created <= release.eol]
+        assert len(window) <= len(release_info.PALETTE)
 
 
 def test_dropdown_releases_include_esm_newest_first():
@@ -105,24 +125,18 @@ def test_dropdown_releases_include_esm_newest_first():
     ]
 
 
-def test_release_color_uses_mapping():
-    for release, color in release_info.release_color_mapping.items():
-        assert release_info.release_color(release) == color
-
-
-def test_unmapped_consecutive_releases_get_distinct_fallbacks():
-    unmapped = ["Ubuntu 27.10", "Ubuntu 28.04", "Ubuntu 28.10", "Ubuntu 29.04"]
-    for release in unmapped:
-        assert release not in release_info.release_color_mapping
-    colours = [release_info.release_color(r) for r in unmapped]
-    assert len(set(colours)) == len(unmapped)
-    supported_colours = {release_info.release_color_mapping[r] for r in supported()}
-    assert not supported_colours & set(colours)
-
-
-def test_fallback_colours_have_contrast_on_white():
-    for color in release_info.FALLBACK_COLORS:
-        assert contrast(color) >= 3.0
+def test_all_releases_are_oldest_first_without_lts_suffix():
+    assert release_info.all_releases(info=FakeDistroInfo()) == [
+        "Ubuntu 18.04",
+        "Ubuntu 20.04",
+        "Ubuntu 22.04",
+        "Ubuntu 22.10",
+        "Ubuntu 24.04",
+        "Ubuntu 24.10",
+        "Ubuntu 26.04",
+        "Ubuntu 26.10",
+        "Ubuntu 27.04",
+    ]
 
 
 def test_unparseable_release_falls_back_to_black():

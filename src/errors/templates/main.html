@@ -92,8 +92,8 @@ calls errors_legend() from the removed legend.js.{% endcomment %}
                             <span id="release_interval" style="display: inline">
                                 <select>
                                     <option>all</option>
-                                    {% for release in releases %}
-                                    <option>{{ release }}</option>
+                                    {% for release, color in releases %}
+                                    <option value="{{ release }}" data-color="{{ color }}">{{ release }}</option>
                                     {% endfor %}
                                 </select>
                             </span>
