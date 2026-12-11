@@ -12,6 +12,9 @@ services-run:
 daisy-run:
 	python3 $(BASE_DIR)daisy/app.py
 
+daisy-gunicorn:
+	gunicorn -c $(BASE_DIR)daisy/gunicorn_config.py 'daisy.app:create_app()' -w 1
+
 errors-run:
 	python3 $(BASE_DIR)errors/manage.py migrate
 	python3 $(BASE_DIR)errors/manage.py runserver
