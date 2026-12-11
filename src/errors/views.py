@@ -4,7 +4,7 @@ from django.contrib.auth import logout
 from django.http import HttpResponse, HttpResponseRedirect
 from django.shortcuts import render
 
-from errors import cassie, version
+from errors import cassie, release_info, version
 from errors.auth import can_see_stacktraces
 from errors.metrics import measure_view
 from errortracker import config
@@ -92,6 +92,10 @@ def main(request):
     c["authenticated"] = request.user.is_authenticated
     c["username"] = request.user.username
     c["request_full_path"] = request.get_full_path
+    c["releases"] = [
+        (release, release_info.release_color(release))
+        for release in release_info.dropdown_releases()
+    ]
     c.update(common_c())
     return render(request, "main.html", c)
 

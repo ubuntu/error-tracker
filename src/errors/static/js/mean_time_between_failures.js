@@ -116,12 +116,35 @@ d3.selection.prototype.moveToFront = function() {
 	}); 
 };
 
-external_legend_called = false;
+function is_lts_release(key) {
+    var match = key.match(/^Ubuntu (\d{2})\.04$/);
+    return match && parseInt(match[1], 10) % 2 === 0;
+}
+
+function render_release_legend(series) {
+    var legend = d3.select('#legend');
+    legend.selectAll('*').remove();
+    var items = legend.selectAll('li').data(series).enter().append('li');
+    items.append('span')
+        .attr('class', 'swatch')
+        .style('background-color', function (d) { return d.color; });
+    items.append('span')
+        .attr('class', 'release')
+        .text(function (d) { return d.key.replace(/^Ubuntu /, ''); });
+    items.filter(function (d) { return is_lts_release(d.key); })
+        .classed('lts', true)
+        .append('span')
+        .attr('class', 'lts-badge')
+        .text('LTS');
+    items.attr('title', function (d) { return d.key; });
+}
+
 function mean_time_between_failures_request(url, external_legend, constrain) {
     if (typeof(external_legend) == 'undefined') external_legend = false;
     if (typeof(constrain) == 'undefined') constrain = false;
 
     d3.json(url, function(data) {
+        var series = data.objects;
         nv.addGraph(function() {
 
             /* Chart */
@@ -145,22 +168,10 @@ function mean_time_between_failures_request(url, external_legend, constrain) {
             /* Legend */
             if (external_legend) {
                 chart.showLegend(false);
-                if (!external_legend_called) {
-                    /* Only draw the legend once and do not wire up its events,
-                     * so we always show the legend items for all lines,
-                     * regardless of which ones are showing, and so that we
-                     * only have one control for manipulating which releases
-                     * are shown: the "show error reports from" box. */
-                    external_legend_called = true;
-                    var legend = errors_legend();
-                    var legend_container = d3.select('#legend svg')
-                        .append('g')
-                        /* Don't class this as 'nvd3' so the circles do not
-                         * appear clickable. */
-                        .attr('class', 'external-legend')
-                        .datum(data.objects);
-                    legend_container.call(legend);
-                }
+                /* Redraw the legend for every response so it lists exactly
+                 * the releases plotted: the "show error reports from" box
+                 * can select an ESM release that the default set omits. */
+                render_release_legend(series);
             } else {
                 chart.showLegend(true);
             }
@@ -168,8 +179,9 @@ function mean_time_between_failures_request(url, external_legend, constrain) {
             /* Make sure release day is always visible */
             var releaseDay = ticks[ticks.length-1].valueOf();
             var oneDay = 86400000;
-            for (obj in data.objects) {
-                var vals = data.objects[obj].values;
+            var vals;
+            for (var i = 0; i < series.length; i++) {
+                vals = series[i].values;
                 if (vals && vals.length > 0 && vals[vals.length - 1].x < releaseDay) {
                     /* If the graph doesn't include the release day, expand the
                      * range to show it. Use three days past so that the label
@@ -184,7 +196,7 @@ function mean_time_between_failures_request(url, external_legend, constrain) {
             }
 
             /* Fill the chart with data and show it */
-            var container = d3.select('#mean svg').datum(data.objects);
+            var container = d3.select('#mean svg').datum(series);
             container.transition().duration(500).call(chart);
 
             /* If we don't have any data */

@@ -11,15 +11,18 @@
 
 <!-- mean time between failures graph -->
 <script src="{% static '/js/nvd3/nv.d3.min.js' %}"></script>
-<script src="{% static '/js/legend.js' %}"></script>
-<script src="{% static '/js/mean_time_between_failures.js' %}"></script>
+{% comment %}The query string makes browsers drop a cached copy that still
+calls errors_legend() from the removed legend.js.{% endcomment %}
+<script src="{% static '/js/mean_time_between_failures.js' %}?v=2"></script>
 
 <!-- most common problems table -->
 <script type="text/javascript" src="{% static '/js/utils.js' %}"></script>
 <script type="text/javascript" src="{% static '/js/yui/build/yui/yui-min.js' %}"></script>
 <script type="text/javascript" src="{% static '/js/yui/build/io-queue/io-queue-min.js' %}"></script>
 <script type="text/javascript" src="{% static '/js/yui/build/gallery-datasource-manage-stale/manage-stale-min.js' %}"></script>
-<script type="text/javascript" src="{% static '/js/most_common_problems.js' %}"></script>
+{% comment %}Cache-busted like mean_time_between_failures.js above: a stale
+copy would keep colouring the table from its own palette copy.{% endcomment %}
+<script type="text/javascript" src="{% static '/js/most_common_problems.js' %}?v=2"></script>
 
 <script type="text/javascript">
     {% if authenticated %}
@@ -71,7 +74,7 @@
     </div>
     <div id="introduction">We collect hundreds of thousands of error reports daily
         from millions of machines. This helps measure reliability of …</div>
-    <div id="legend"><svg></svg></div>
+    <ul id="legend" aria-label="Ubuntu releases"></ul>
     <div id="mean"><svg style="height: 100%;"></svg></div>
     <div id="problem_set">
         <form autocomplete="off">
@@ -91,14 +94,9 @@
                             <span id="release_interval" style="display: inline">
                                 <select>
                                     <option>all</option>
-                                    <option>Ubuntu 27.04</option>
-                                    <option>Ubuntu 26.10</option>
-                                    <option>Ubuntu 26.04</option>
-                                    <option>Ubuntu 25.10</option>
-                                    <option>Ubuntu 25.04</option>
-                                    <option>Ubuntu 24.04</option>
-                                    <option>Ubuntu 22.04</option>
-                                    <option>Ubuntu 20.04</option>
+                                    {% for release, color in releases %}
+                                    <option value="{{ release }}" data-color="{{ color }}">{{ release }}</option>
+                                    {% endfor %}
                                 </select>
                             </span>
                             <span id="channel" style="display: none">
