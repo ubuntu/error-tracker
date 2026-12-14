@@ -736,18 +736,25 @@ def get_package_new_buckets(src_pkg: str, previous_version: str, new_version: st
     return results
 
 
-def record_bug_for_bucket(bucketid: str, bug: int):
+def record_bug_for_bucket(bucketid: str, bug: int | str):
     # We don't insert bugs into the database if we're using Launchpad staging,
     # as those will disappear in Launchpad but our copy would persist.
-    if config.lp_use_staging:
+    if config.lp_use_staging_enabled():
         return
-    BucketMetadata.create(key=bucketid.encode(), column1="CreatedBug", value=str(bug))
-    BugToCrashSignatures.create(key=bug, column1=bucketid, value=b"")
+    bug_number = int(bug)
+    BucketMetadata.create(
+        key=bucketid.encode(), column1="CreatedBug", value=str(bug_number)
+    )
+    BugToCrashSignatures.create(key=bug_number, column1=bucketid, value=b"")
 
 
-def get_signatures_for_bug(bug: int):
+def get_signatures_for_bug(bug: int | str):
     try:
-        rows = BugToCrashSignatures.objects.filter(key=bug).all()
+        bug_number = int(bug)
+    except (TypeError, ValueError):
+        return []
+    try:
+        rows = BugToCrashSignatures.objects.filter(key=bug_number).all()
         crashes = [row.column1 for row in rows]
         return crashes
     except DoesNotExist:
