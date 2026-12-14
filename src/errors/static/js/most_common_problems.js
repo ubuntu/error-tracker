@@ -105,10 +105,14 @@ function(Y) {
     function getReportsState (reports, release, e) {
         function complete (id, o, args) {
             if (o.responseText) {
-                var json = JSON.parse(o.responseText);
-                if (json.reports != null) {
-                    reports_state_fixed_master = json.reports;
-                    table.datasource.onDataReturnInitializeTable(e);
+                try {
+                    var json = JSON.parse(o.responseText);
+                    if (json.reports != null) {
+                        reports_state_fixed_master = json.reports;
+                        table.datasource.onDataReturnInitializeTable(e);
+                    }
+                } catch (err) {
+                    /* Leave the state unknown; bugFormatter keeps showing '?'. */
                 }
             }
         }
@@ -179,14 +183,25 @@ function(Y) {
     var bugFormatter = function(o) {
         var failed = o.data['function'].indexOf('failed:') == 0;
         var unknown = o.data['package'] == 'unknown package';
-        if (reports_state_fixed_master && (o.value || !user_is_authenticated || failed)) {
+        /* The report state is fetched asynchronously. Until it arrives,
+         * don't offer Create for a row that may already have a bug: show a
+         * placeholder without a link. */
+        if (!reports_state_fixed_master) {
+            o.value = '?';
+            return genericFormatter(o);
+        }
+        if (o.value || !user_is_authenticated || failed) {
             bug_id = o.value;
             /* show master bug if bug is a duplicate */
             state = reports_state_fixed_master[bug_id];
             if (state && state[1]) {
                 bug_id = state[1];
             }
-            o.value = "<a href=\"https://launchpad.net/bugs/" + bug_id + "\">" + bug_id + "</a>";
+            if (bug_id) {
+                o.value = "<a href=\"https://launchpad.net/bugs/" + bug_id + "\">" + bug_id + "</a>";
+            } else {
+                o.value = '';
+            }
             return genericFormatter(o);
         /* don't show the create bug link for an unknown package */
         } else if (!unknown && allow_bug_filing) {
