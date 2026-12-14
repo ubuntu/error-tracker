@@ -72,3 +72,14 @@ except ImportError:
 
 
 logger.setLevel(log_level)
+
+
+def lp_use_staging_enabled() -> bool:
+    """Return whether Launchpad staging is enabled.
+
+    local_config.py may set lp_use_staging to the historical strings
+    "True"/"False" or to a bool; accept both consistently.
+    """
+    if isinstance(lp_use_staging, str):
+        return lp_use_staging.strip().lower() == "true"
+    return bool(lp_use_staging)

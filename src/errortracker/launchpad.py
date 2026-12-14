@@ -18,7 +18,7 @@ if (
 ):
     raise ImportError("You must set lp_oauth_token and lp_oauth_secret in local_config")
 
-if config.lp_use_staging == "True":
+if config.lp_use_staging_enabled():
     _service_root = uris.QASTAGING_SERVICE_ROOT
     _bug_web_url = "https://qastaging.launchpad.net/bugs/"
 else:

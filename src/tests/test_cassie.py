@@ -211,6 +211,34 @@ class TestCassie:
         assert isinstance(signatures, list)
         assert signatures == [bucket_id]
 
+    def test_record_bug_for_bucket_with_staging_string_false(self, cassandra_data):
+        """Production local_config uses the string "False"; that must record."""
+        from unittest.mock import patch
+
+        from errortracker import config
+
+        bucket_id = "/usr/bin/test-bucket-string-false:42:func:main"
+        bug_number = 100124
+
+        with patch.object(config, "lp_use_staging", "False"):
+            cassie.record_bug_for_bucket(bucket_id, str(bug_number))
+
+        assert cassie.get_signatures_for_bug(str(bug_number)) == [bucket_id]
+
+    def test_record_bug_for_bucket_skips_staging_true(self, cassandra_data):
+        """Staging mode ("True" string or bool) must not record fake bugs."""
+        from unittest.mock import patch
+
+        from errortracker import config
+
+        bucket_id = "/usr/bin/test-bucket-staging:42:func:main"
+        bug_number = 100125
+
+        for staging in ("True", True):
+            with patch.object(config, "lp_use_staging", staging):
+                cassie.record_bug_for_bucket(bucket_id, bug_number)
+        assert cassie.get_signatures_for_bug(bug_number) == []
+
     def test_get_signatures_for_bug_nonexistent(self, cassandra_data):
         """Test get_signatures_for_bug returns empty list for non-existent bug"""
         signatures = cassie.get_signatures_for_bug(888888)
